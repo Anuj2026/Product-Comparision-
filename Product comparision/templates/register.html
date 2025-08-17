@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register</title>
+    <style>
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #f5f5f5, #e0e0e0); /* Subtle gradient */
+            position: relative;
+            overflow: hidden;
+        }
+
+        .container {
+            position: relative;
+            width: 340px;
+            text-align: center;
+            z-index: 1;
+        }
+
+        /* Progress bar with sliding sneaker */
+        .progress-bar {
+            position: relative;
+            height: 60px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 10px 10px 0 0;
+            overflow: hidden;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); /* Subtle shadow */
+        }
+
+        .sneaker-slide {
+            position: absolute;
+            top: 5px;
+            left: 0;
+            width: 50px;
+            height: 50px;
+            background-image: url('{{ url_for("static", filename="jordan.png") }}');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            transition: transform 1s cubic-bezier(0.4, 0, 0.2, 1); /* Fluid, natural easing */
+            transform: translateX(0); /* Initial position */
+        }
+
+        .form-container {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px;
+            border-radius: 0 0 15px 15px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.15);
+            backdrop-filter: blur(8px);
+            border: 2px solid #ff4d4d; /* Red border */
+        }
+
+        input {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: none;
+            border-bottom: 2px solid #ff4d4d; /* Red underline */
+            border-radius: 0;
+            background: transparent;
+            color: #333;
+            font-size: 16px;
+            transition: border-color 0.3s ease;
+        }
+
+        input:focus {
+            outline: none;
+            border-bottom-color: #cc0000; /* Darker red on focus */
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, #ff4d4d, #ff8080); /* Red gradient */
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 77, 77, 0.4);
+        }
+
+        .flash-success {
+            color: #28a745;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .flash-error {
+            color: #dc3545;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="progress-bar">
+            <div class="sneaker-slide" id="sneakerSlide"></div>
+        </div>
+        <div class="form-container">
+            {% with messages = get_flashed_messages(with_categories=True) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <p class="flash-{{ category }}">{{ message }}</p>
+                {% endfor %}
+            {% endif %}
+            {% endwith %}
+            <form action="{{ url_for('register') }}" method="POST" id="registerForm">
+                <input type="text" name="username" placeholder="Username" required pattern="^\S+$" title="No spaces allowed">
+                <input type="password" name="password" placeholder="Password" required pattern="^\S+$" minlength="8" maxlength="8" title="No spaces allowed">
+                <input type="password" name="confirm-password" placeholder="Confirm Password" required pattern="^\S+$" minlength="8" maxlength="8" title="No spaces allowed">
+                <button type="submit">Register</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const inputs = document.querySelectorAll('input');
+            const sneakerSlide = document.getElementById('sneakerSlide');
+            const progressBarWidth = 340; // Match container width
+            const totalSteps = inputs.length; // Only consider the 3 input fields
+
+            inputs.forEach((input, index) => {
+                input.addEventListener('input', () => {
+                    const value = input.value.trim();
+                    let completedSteps = 0;
+
+                    // Count completed fields
+                    inputs.forEach((inp, i) => {
+                        if (inp.value.trim().length > 0) {
+                            completedSteps++;
+                        }
+                    });
+
+                    // Move sneaker based on completed steps (0 to 100% across 3 steps)
+                    const stepProgress = completedSteps / totalSteps;
+                    const newPosition = (progressBarWidth - 50) * stepProgress; // 50 is sneaker width
+                    sneakerSlide.style.transform = `translateX(${newPosition}px)`;
+
+                    // Ensure the sneaker reaches the end when all fields are filled
+                    if (completedSteps === totalSteps) {
+                        sneakerSlide.style.transform = `translateX(${progressBarWidth - 50}px)`;
+                    }
+                });
+
+                // Reset position if form is cleared
+                document.querySelector('form').addEventListener('reset', () => {
+                    sneakerSlide.style.transform = 'translateX(0)';
+                });
+            });
+        });
+    </script>
+</body>
+</html>

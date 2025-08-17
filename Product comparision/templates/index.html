@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shoe Price Comparison</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="container mt-5" id="content">
+        <h1 class="text-center">Shoe Price Comparison</h1>
+
+        <!-- Search Form -->
+        <form method="POST" class="mb-4" onsubmit="showSpinner()">
+            <div class="mb-3">
+                <label for="amazon_url" class="form-label">Amazon Product URL:</label>
+                <input type="text" id="amazon_url" name="amazon_url" class="form-control" required>
+            </div>
+            <button type="submit" class="btn btn-primary">Compare</button>
+        </form>
+
+        <!-- Recent Searches -->
+        {% if user_logged_in and recent_searches and not (amazon or snapdeal) %}
+            <div id="recent-searches">
+                <h3>Recent Searches</h3>
+                <div class="row">
+                    {% for search in recent_searches %}
+                        <div class="col-md-6 mb-3">
+                            <div class="card recent-search-card d-flex align-items-center">
+                                {% if search.image_url %}
+                                    <img src="{{ search.image_url }}" alt="{{ search.product_name }}" class="mb-2" 
+                                        style="width: 120px; height: 120px; object-fit: cover; cursor: pointer;" 
+                                        onclick="setSearchBar('{{ search.product_url }}')">
+                                {% endif %}
+                                <p class="text-center mb-0">
+                                    <a href="#" onclick="setSearchBar('{{ search.product_url }}'); return false;">
+                                        {{ search.product_name }}
+                                    </a>
+                                </p>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Spinner -->
+        <div class="spinner-container" id="spinner" style="display: none;">
+            <div class="spinner">
+                <img src="{{ url_for('static', filename='jordan.png') }}" alt="Loading...">
+            </div>
+        </div>
+
+        {% if error %}
+            <div class="alert alert-danger">{{ error }}</div>
+        {% endif %}
+
+        {% if amazon or snapdeal %}
+        <div class="row">
+            <!-- Amazon Card -->
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header position-relative">
+                        <img src="https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg" alt="Amazon Logo" class="logo">
+                        {% if amazon and snapdeal and amazon.price_value is defined and snapdeal.price_value is defined %}
+                            {% if amazon.price_value < snapdeal.price_value %}
+                                <span class="badge bg-success position-absolute top-0 start-0">Best Price</span>
+                            {% endif %}
+                            {% if amazon.delivery_days < snapdeal.delivery_days %}
+                                <span class="badge bg-primary position-absolute top-0 start-0 mt-4">Fastest Delivery</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                    {% if amazon %}
+                        <img src="{{ amazon.image }}" class="card-img-top" alt="Amazon Product Image">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ amazon.name }}</h5>
+                            <p class="card-text"><strong>Price:</strong> {{ amazon.price }}</p>
+                            <p class="card-text"><strong>Delivery Date:</strong> {{ amazon.delivery }}</p>
+                            <p class="card-text"><strong>MRP:</strong> {{ amazon.mrp }}</p>
+                            <p class="card-text"><strong>Discount:</strong> {{ amazon.discount }}</p>
+                            <p class="card-text"><strong>Reviews:</strong> {{ amazon.reviews }}</p>
+                            <a href="{{ amazon.url }}" target="_blank" class="btn btn-warning">View on Amazon</a>
+                        </div>
+                        <div class="graph-container">
+                            <canvas id="amazonChart"></canvas>
+                        </div>
+                    {% else %}
+                        <div class="card-body">
+                            <p class="card-text">No product details available.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Snapdeal Card -->
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header position-relative">
+                        <img src="https://upload.wikimedia.org/wikipedia/commons/e/ef/Snapdeal_new_official_logo.png" alt="Snapdeal Logo" class="logo">
+                        {% if amazon and snapdeal and amazon.price_value is defined and snapdeal.price_value is defined %}
+                            {% if snapdeal.price_value < amazon.price_value %}
+                                <span class="badge bg-success position-absolute top-0 start-0">Best Price</span>
+                            {% endif %}
+                            {% if snapdeal.delivery_days < amazon.delivery_days %}
+                                <span class="badge bg-primary position-absolute top-0 start-0 mt-4">Fastest Delivery</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                    {% if snapdeal %}
+                        <img src="{{ snapdeal.image }}" class="card-img-top" alt="Snapdeal Product Image">
+                        <div class="card-body">
+                            <h5 class="card-title">{{ snapdeal.name }}</h5>
+                            <p class="card-text"><strong>Price:</strong> {{ snapdeal.price }}</p>
+                            <p class="card-text"><strong>Delivery Date:</strong> {{ snapdeal.delivery }}</p>
+                            <p class="card-text"><strong>MRP:</strong> {{ snapdeal.mrp }}</p>
+                            <p class="card-text"><strong>Discount:</strong> {{ snapdeal.discount }}</p>
+                            <p class="card-text"><strong>Reviews:</strong> {{ snapdeal.reviews }}</p>
+                            <a href="{{ snapdeal.url }}" target="_blank" class="btn btn-danger">View on Snapdeal</a>
+                        </div>
+                        <div class="graph-container">
+                            <canvas id="snapdealChart"></canvas>
+                        </div>
+                    {% else %}
+                        <div class="card-body">
+                            <p class="card-text">No matching product found.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Summary -->
+        {% if amazon and snapdeal and amazon.price_value is defined and snapdeal.price_value is defined %}
+        <div class="comparison-summary mt-4">
+            <h3 class="text-center mb-3">Comparison Summary</h3>
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <h5>Best Price</h5>
+                            {% if amazon.price_value < snapdeal.price_value %}
+                                <div class="winner-badge bg-success text-white p-2 rounded">
+                                    <i class="fas fa-trophy"></i> Amazon wins by ₹{{ snapdeal.price_value - amazon.price_value }}
+                                </div>
+                                <p class="mt-2">Amazon: {{ amazon.price }} vs Snapdeal: {{ snapdeal.price }}</p>
+                            {% elif amazon.price_value > snapdeal.price_value %}
+                                <div class="winner-badge bg-success text-white p-2 rounded">
+                                    <i class="fas fa-trophy"></i> Snapdeal wins by ₹{{ amazon.price_value - snapdeal.price_value }}
+                                </div>
+                                <p class="mt-2">Snapdeal: {{ snapdeal.price }} vs Amazon: {{ amazon.price }}</p>
+                            {% else %}
+                                <div class="winner-badge bg-secondary text-white p-2 rounded">
+                                    <i class="fas fa-equals"></i> Same Price
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-6 mb-3">
+                    <div class="card h-100">
+                        <div class="card-body text-center">
+                            <h5>Faster Delivery</h5>
+                            {% if amazon.delivery_days < snapdeal.delivery_days %}
+                                <div class="winner-badge bg-primary text-white p-2 rounded">
+                                    <i class="fas fa-shipping-fast"></i> Amazon is faster by {{ snapdeal.delivery_days - amazon.delivery_days }} days
+                                </div>
+                                <p class="mt-2">Amazon: {{ amazon.delivery }} vs Snapdeal: {{ snapdeal.delivery }}</p>
+                            {% elif amazon.delivery_days > snapdeal.delivery_days %}
+                                <div class="winner-badge bg-primary text-white p-2 rounded">
+                                    <i class="fas fa-shipping-fast"></i> Snapdeal is faster by {{ amazon.delivery_days - snapdeal.delivery_days }} days
+                                </div>
+                                <p class="mt-2">Snapdeal: {{ snapdeal.delivery }} vs Amazon: {{ amazon.delivery }}</p>
+                            {% else %}
+                                <div class="winner-badge bg-secondary text-white p-2 rounded">
+                                    <i class="fas fa-equals"></i> Same Delivery Time
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+
+    <script>
+        function showSpinner() {
+            document.getElementById('spinner').style.display = 'flex';
+        }
+
+        function setSearchBar(url) {
+            document.getElementById("amazon_url").value = url;
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            {% if amazon and amazon.price_history %}
+                let amazonData = {{ amazon.price_history | tojson | safe }};
+                if (amazonData.length > 0) {
+                    const amazonCtx = document.getElementById('amazonChart').getContext('2d');
+                    new Chart(amazonCtx, {
+                        type: 'line',
+                        data: {
+                            labels: amazonData.map((_, i) => `Week ${i + 1}`),
+                            datasets: [{
+                                label: 'Amazon Price History',
+                                data: amazonData,
+                                borderColor: 'orange',
+                                borderWidth: 2,
+                                fill: false
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+                }
+            {% endif %}
+
+            {% if snapdeal and snapdeal.price_history %}
+                let snapdealData = {{ snapdeal.price_history | tojson | safe }};
+                if (snapdealData.length > 0) {
+                    const snapdealCtx = document.getElementById('snapdealChart').getContext('2d');
+                    new Chart(snapdealCtx, {
+                        type: 'line',
+                        data: {
+                            labels: snapdealData.map((_, i) => `Week ${i + 1}`),
+                            datasets: [{
+                                label: 'Snapdeal Price History',
+                                data: snapdealData,
+                                borderColor: 'blue',
+                                borderWidth: 2,
+                                fill: false
+                            }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+                }
+            {% endif %}
+        });
+    </script>
+</body>
+</html>
